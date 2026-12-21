@@ -54,3 +54,6 @@ pytest
 ```
 
 Next, Part 2: Tool Calling & Binding Functions.
+
+## Cheat sheet
+One-page LangGraph architecture cheat sheet: [docs/langgraph-cheat-sheet.md](langgraph-cheat-sheet.md). Comment **AGENT** on the video to get the starter code and cheat sheet.
