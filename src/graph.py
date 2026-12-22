@@ -1,33 +1,36 @@
-"""Part 1: build SupportAgent as a LangGraph StateGraph.
+"""Part 2: Build SupportAgent with Tool Calling in LangGraph.
 
-START -> classify -> respond -> END
+Graph flow:
+    START -> agent -> (tools_condition) -> tools -> agent -> END
 """
-from langgraph.graph import END, START, StateGraph
+from langchain_core.messages import SystemMessage
+from langgraph.graph import START, StateGraph
+from langgraph.prebuilt import ToolNode, tools_condition
 
-from src.llm import classify_message, mode, write_reply
+from src.llm import SYSTEM_PROMPT, get_model_with_tools, mode
 from src.state import SupportState
+from src.tools import TOOLS
 
 
-# NODES: plain Python functions. Each gets the state and returns the updates.
-def classify(state: SupportState) -> dict:
-    message = state.get("message", "")
-    return {"category": classify_message(message), "mode": mode()}
-
-
-def respond(state: SupportState) -> dict:
-    return {"response": write_reply(state.get("message", ""), state.get("category", "general"))}
+def agent_node(state: SupportState) -> dict:
+    """Call the tool-bound LLM. It either requests tool_calls or returns the final reply."""
+    model = get_model_with_tools(TOOLS)
+    messages = [SystemMessage(content=SYSTEM_PROMPT), *state["messages"]]
+    response = model.invoke(messages)
+    return {"messages": [response], "mode": mode()}
 
 
 def build_graph():
     builder = StateGraph(SupportState)
 
-    builder.add_node("classify", classify)
-    builder.add_node("respond", respond)
+    # 1. Nodes: the reasoning agent + LangGraph's built-in ToolNode
+    builder.add_node("agent", agent_node)
+    builder.add_node("tools", ToolNode(TOOLS))
 
-    # EDGES: the order in which nodes run.
-    builder.add_edge(START, "classify")
-    builder.add_edge("classify", "respond")
-    builder.add_edge("respond", END)
+    # 2. Edges: start at agent, route via tools_condition, loop back from tools -> agent
+    builder.add_edge(START, "agent")
+    builder.add_conditional_edges("agent", tools_condition)
+    builder.add_edge("tools", "agent")
 
     return builder.compile()
 

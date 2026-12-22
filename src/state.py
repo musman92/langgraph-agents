@@ -1,13 +1,11 @@
-"""Part 1: the STATE of SupportAgent.
+"""Part 2: SupportAgent state using LangGraph's MessagesState.
 
-The state is the shared data that travels through the graph.
-Every node reads the state and returns only the fields it wants to update.
+MessagesState stores a list of chat messages (HumanMessage, AIMessage, ToolMessage)
+and automatically appends new messages returned by each node using add_messages.
 """
-from typing import TypedDict
+from langgraph.graph import MessagesState
 
 
-class SupportState(TypedDict, total=False):
-    message: str    # input: what the customer wrote
-    category: str   # set by the classify node: billing, technical, account, shipping, general
-    response: str   # set by the respond node: the reply we send back
-    mode: str       # "offline" (rule-based mock) or "llm" (real chat model)
+class SupportState(MessagesState):
+    """Shared graph state for SupportAgent Part 2."""
+    mode: str

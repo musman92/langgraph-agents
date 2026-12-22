@@ -10,7 +10,7 @@ Each video = one commit, tagged `part-1`, `part-2`, ... so you can check out the
 | Part | Topic | Tag |
 |------|-------|-----|
 | 1 | What is an AI Agent & first StateGraph · [notes](docs/part-1.md) · [cheat sheet](docs/langgraph-cheat-sheet.md) · [blog](https://usmannadeem.com/langgraph-ai-agents-python-tutorial-part-1/) | [`part-1`](https://github.com/musman92/langgraph-agents/tree/part-1) |
-| 2 | Tool Calling & Binding Functions | `part-2` |
+| 2 | Tool Calling & Binding Functions · [notes](docs/part-2.md) | [`part-2`](https://github.com/musman92/langgraph-agents/tree/part-2) |
 | 3 | Conditional Edges & Agent Loops | `part-3` |
 | 4 | Memory & SQLite Checkpointing | `part-4` |
 | 5 | Human-in-the-Loop Approvals | `part-5` |
@@ -25,8 +25,12 @@ cd langgraph-agents
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env      # optional: add LLM_API_KEY for a real chat model
-python -m src.main "I was charged twice for my subscription"
+python -m src.main "Where is my order 1042?"
 ```
+
+The command above runs the latest part on `main`. To run the exact code from an earlier part, check out its tag first, for example `git checkout part-1`.
+
+Part 2 also includes a standalone single-file example: `python 02_tool_calling.py`.
 
 Without an `LLM_API_KEY`, SupportAgent runs **offline** with a small rule-based mock model, so it works with no key and no internet.
 
