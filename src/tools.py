@@ -1,4 +1,4 @@
-"""Part 2: Real Python tools for SupportAgent using @tool.
+"""Part 3: Real Python tools for SupportAgent using @tool (unchanged from Part 2).
 
 Each @tool function has a clear docstring and type hints.
 The LLM reads the docstring and arguments to decide when and how to call it.

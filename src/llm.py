@@ -1,23 +1,31 @@
-"""Part 2: Model wrapper with tool binding (offline mock + live OpenAI-compatible LLM).
+"""Part 3: Model wrapper for Conditional Edges & Agent Loops (offline mock + live LLM).
 
-- No LLM_API_KEY  -> OfflineToolModel emits real AIMessage(tool_calls=[...]) so ToolNode
-                     and tools_condition run the exact same LangGraph loop offline!
+Same idea as Part 2, with ONE change: the offline model can now call tools ONE AT A TIME.
+- No LLM_API_KEY  -> OfflineLoopModel. If a customer asks about an order AND the refund
+                     policy, it first calls lookup_order, reads that result, THEN calls
+                     search_refund_policy, and only then writes the final reply.
+                     So the graph really loops: agent -> tools -> agent -> tools -> agent -> END.
 - LLM_API_KEY set -> ChatOpenAI(...).bind_tools(tools) with Gemini, OpenAI, or Groq.
+- DEMO_STUCK_LOOP=1 -> (demo only) the offline model keeps asking for lookup_order forever,
+                     to show how the MAX_TOOL_ROUNDS stopping condition breaks the loop.
 """
 import os
 import re
 from typing import Sequence
 
 from dotenv import load_dotenv
-from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
 
 load_dotenv()
 
 SYSTEM_PROMPT = (
     "You are SupportAgent, a helpful customer support AI agent. "
     "Use the provided tools to check order status or refund policies before answering. "
+    "Call one tool at a time and use its result to decide the next step. "
     "Never guess order numbers or policies. Keep replies concise and polite."
 )
+
+POLICY_WORDS = ("damaged", "broken", "late", "delay", "cancel", "refund", "return")
 
 
 def use_llm() -> bool:
@@ -28,64 +36,63 @@ def mode() -> str:
     return "llm" if use_llm() else "offline"
 
 
-class OfflineToolModel:
-    """Deterministic offline model that mimics llm.bind_tools(tools) for local testing."""
+def stuck_loop_demo() -> bool:
+    return os.getenv("DEMO_STUCK_LOOP", "").strip() == "1"
+
+
+def _policy_topic(text: str) -> str | None:
+    lower = text.lower()
+    for kw in POLICY_WORDS:
+        if kw in lower:
+            return "damaged" if kw == "broken" else ("late" if kw == "delay" else ("refund" if kw == "return" else kw))
+    return None
+
+
+class OfflineLoopModel:
+    """Deterministic offline model that mimics llm.bind_tools(tools) and calls tools step by step."""
 
     def __init__(self, tools: Sequence):
         self.tool_names = {t.name for t in tools}
 
-    def invoke(self, messages: list[BaseMessage]) -> AIMessage:
-        # If the latest message is a ToolMessage, synthesize the final customer reply
-        if messages and isinstance(messages[-1], ToolMessage):
-            tool_outputs = []
-            for msg in reversed(messages):
-                if isinstance(msg, ToolMessage):
-                    tool_outputs.append(str(msg.content))
-                elif isinstance(msg, AIMessage):
-                    break
-            tool_outputs.reverse()
-            combined = " ".join(tool_outputs)
-            return AIMessage(content=f"Here is what I found for you: {combined} Let me know if you need anything else!")
+    def _call(self, name: str, args: dict, call_id: str) -> AIMessage:
+        return AIMessage(content="", tool_calls=[{"name": name, "args": args, "id": call_id, "type": "tool_call"}])
 
-        # Inspect the latest HumanMessage to decide whether to emit tool_calls
+    def invoke(self, messages: list[BaseMessage]) -> AIMessage:
+        # The customer's question (latest HumanMessage)
         user_text = ""
         for msg in reversed(messages):
             if isinstance(msg, HumanMessage):
                 user_text = str(msg.content)
                 break
 
-        lower = user_text.lower()
-        tool_calls = []
+        # Which tools have already answered since that question?
+        done: dict[str, str] = {}
+        for msg in messages:
+            if isinstance(msg, HumanMessage):
+                done = {}
+            elif isinstance(msg, ToolMessage):
+                done[msg.name] = str(msg.content)
 
-        # Detect order ID lookup request
         order_match = re.search(r"#?(\d{4})\b", user_text)
-        if order_match and "lookup_order" in self.tool_names:
-            tool_calls.append({
-                "name": "lookup_order",
-                "args": {"order_id": order_match.group(1)},
-                "id": f"call_order_{order_match.group(1)}",
-                "type": "tool_call",
-            })
+        topic = _policy_topic(user_text)
 
-        # Detect refund / return / cancel / damaged / late policy request
-        policy_topic = None
-        for kw in ("damaged", "broken", "late", "delay", "cancel", "refund", "return"):
-            if kw in lower:
-                policy_topic = "damaged" if kw == "broken" else ("late" if kw == "delay" else ("refund" if kw == "return" else kw))
-                break
+        if stuck_loop_demo():  # demo: never stops asking -> stopping condition must kick in
+            return self._call("lookup_order", {"order_id": order_match.group(1) if order_match else "1042"}, "call_stuck")
 
-        if policy_topic and "search_refund_policy" in self.tool_names:
-            tool_calls.append({
-                "name": "search_refund_policy",
-                "args": {"topic": policy_topic},
-                "id": f"call_policy_{policy_topic}",
-                "type": "tool_call",
-            })
+        # Step 1: need the order first?
+        if order_match and "lookup_order" not in done:
+            oid = order_match.group(1)
+            return self._call("lookup_order", {"order_id": oid}, f"call_order_{oid}")
 
-        if tool_calls:
-            return AIMessage(content="", tool_calls=tool_calls)
+        # Step 2: then the policy (this is the second lap of the agent loop)
+        if topic and "search_refund_policy" not in done:
+            return self._call("search_refund_policy", {"topic": topic}, f"call_policy_{topic}")
 
-        # No tool needed -> answer directly (tools_condition routes straight to END)
+        # Step 3: everything needed is in -> final answer, no tool_calls
+        if done:
+            parts = [done[k] for k in ("lookup_order", "search_refund_policy") if k in done]
+            return AIMessage(content="Here is what I found for you: " + " ".join(parts) + " Let me know if you need anything else!")
+
         return AIMessage(
             content="Hello! I am SupportAgent. Share your 4-digit order ID to track an order, or ask about our refund and return policy."
         )
@@ -106,4 +113,4 @@ def get_model_with_tools(tools: Sequence):
             kwargs["base_url"] = base_url
         return ChatOpenAI(**kwargs).bind_tools(list(tools))
 
-    return OfflineToolModel(tools)
+    return OfflineLoopModel(tools)

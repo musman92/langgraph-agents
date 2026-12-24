@@ -1,11 +1,12 @@
-"""Part 2: SupportAgent state using LangGraph's MessagesState.
+"""Part 3: SupportAgent state (MessagesState + small tracking fields).
 
-MessagesState stores a list of chat messages (HumanMessage, AIMessage, ToolMessage)
-and automatically appends new messages returned by each node using add_messages.
+MessagesState stores the chat messages and appends new ones automatically.
+tool_rounds counts how many tool results are already in the state (used by the stopping condition).
 """
 from langgraph.graph import MessagesState
 
 
 class SupportState(MessagesState):
-    """Shared graph state for SupportAgent Part 2."""
+    """Shared graph state for SupportAgent Part 3."""
     mode: str
+    tool_rounds: int

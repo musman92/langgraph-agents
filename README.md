@@ -11,7 +11,7 @@ Each video = one commit, tagged `part-1`, `part-2`, ... so you can check out the
 |------|-------|-----|
 | 1 | What is an AI Agent & first StateGraph · [notes](docs/part-1.md) · [cheat sheet](docs/langgraph-cheat-sheet.md) · [blog](https://usmannadeem.com/langgraph-ai-agents-python-tutorial-part-1/) | [`part-1`](https://github.com/musman92/langgraph-agents/tree/part-1) |
 | 2 | Tool Calling & Binding Functions · [notes](docs/part-2.md) | [`part-2`](https://github.com/musman92/langgraph-agents/tree/part-2) |
-| 3 | Conditional Edges & Agent Loops | `part-3` |
+| 3 | Conditional Edges & Agent Loops · [notes](docs/part-3.md) | [`part-3`](https://github.com/musman92/langgraph-agents/tree/part-3) |
 | 4 | Memory & SQLite Checkpointing | `part-4` |
 | 5 | Human-in-the-Loop Approvals | `part-5` |
 | 6 | MCP Tool Integration | `part-6` |
